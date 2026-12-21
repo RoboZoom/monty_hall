@@ -1,0 +1,9 @@
+[package]
+name = "compound_guess"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+colored = "3.1.1"
+console = "0.16.8"
+rand = "0.10.5"
