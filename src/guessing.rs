@@ -11,16 +11,15 @@ impl GuessingGame {
         if num_vals > 10 {
             panic!("Error: Cannot create a guessing game with more than 10 boxes!");
         }
-        let c = rand::random_range(0..num_vals - 1);
-        let l = num_vals - 1;
-        let values: Vec<Option<i32>> = (0..l)
+        let c = rand::random_range(0..num_vals);
+        let values: Vec<Option<i32>> = (0..num_vals)
             .map(|i| if i == c { Some(1) } else { None })
             .collect();
 
         Self {
             box_values: values,
             chosen_index: None,
-            active_indices: (0..l).collect(),
+            active_indices: (0..num_vals).collect(),
         }
     }
 
@@ -54,6 +53,106 @@ impl GuessingGame {
             Some(_x) => true,
             None => false,
         }
+    }
+
+    pub fn evaluate_choice(&mut self, switch: bool) -> bool {
+        let chosen = self.chosen_index.expect("No initial choice was made");
+        let final_index = if switch {
+            *self
+                .active_indices
+                .iter()
+                .find(|&&i| i != chosen)
+                .expect("No other active box to switch to")
+        } else {
+            chosen
+        };
+
+        self.chosen_index = Some(final_index);
+        self.box_values[final_index].is_some()
+    }
+
+    pub fn render_reveal(&self) -> String {
+        let mut rows = [
+            String::new(),
+            String::new(),
+            String::new(),
+            String::new(),
+            String::new(),
+            String::new(),
+        ];
+
+        for idx in 0..self.box_values.len() {
+            let is_chosen = self.chosen_index == Some(idx);
+            let is_prize = self.box_values[idx].is_some();
+            let is_active = self.active_indices.contains(&idx);
+
+            let symbol = if is_prize {
+                " ★ ".bright_yellow().bold()
+            } else if is_chosen {
+                " ✖ ".bright_red().bold()
+            } else {
+                " · ".dimmed()
+            };
+
+            if is_chosen {
+                let border_color = |s: &str| {
+                    if is_prize {
+                        s.bright_green().bold()
+                    } else {
+                        s.bright_red().bold()
+                    }
+                };
+                let b = border_color("║");
+                let box_edge = |s: &str| {
+                    if is_prize { s.bright_yellow() } else { s.red() }
+                };
+
+                rows[0].push_str(&format!("{} ", border_color("╔═════╗")));
+                rows[1].push_str(&format!("{b}{}{b} ", box_edge("┌───┐")));
+                rows[2].push_str(&format!(
+                    "{b}{}{symbol}{}{b} ",
+                    box_edge("│"),
+                    box_edge("│")
+                ));
+                rows[3].push_str(&format!("{b}{}{b} ", box_edge("└───┘")));
+                rows[4].push_str(&format!("{} ", border_color("╚═════╝")));
+
+                let label = if is_prize {
+                    format!("{:^7} ", "WIN").bright_green().bold()
+                } else {
+                    format!("{:^7} ", "YOU").bright_red().bold()
+                };
+                rows[5].push_str(&format!("{label}"));
+            } else if is_prize {
+                rows[0].push_str("        ");
+                rows[1].push_str(&format!(" {}  ", "┌───┐".bright_yellow().bold()));
+                rows[2].push_str(&format!(
+                    " {}{symbol}{}  ",
+                    "│".bright_yellow().bold(),
+                    "│".bright_yellow().bold()
+                ));
+                rows[3].push_str(&format!(" {}  ", "└───┘".bright_yellow().bold()));
+                rows[4].push_str("        ");
+                rows[5].push_str(&format!(
+                    "{}",
+                    format!("{:^7} ", "PRIZE").bright_yellow().bold()
+                ));
+            } else {
+                let edge = if is_active {
+                    |s: &str| s.cyan()
+                } else {
+                    |s: &str| s.dimmed()
+                };
+                rows[0].push_str("        ");
+                rows[1].push_str(&format!(" {}  ", edge("┌───┐")));
+                rows[2].push_str(&format!(" {}{symbol}{}  ", edge("│"), edge("│")));
+                rows[3].push_str(&format!(" {}  ", edge("└───┘")));
+                rows[4].push_str("        ");
+                rows[5].push_str(&format!("{}", format!("{:^7} ", idx).dimmed()));
+            }
+        }
+
+        rows.join("\n")
     }
 
     pub fn render(&self) -> String {
