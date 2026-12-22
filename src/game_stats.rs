@@ -38,6 +38,7 @@ impl GameStats {
         } else {
             (wins as f32 / total_games as f32) * 100.0
         };
+
         let total_won_changed: usize = self
             .total_games
             .iter()
@@ -49,14 +50,22 @@ impl GameStats {
         } else {
             (total_won_changed as f32 / total_changed as f32) * 100.0
         };
-        let win_pct_not_changed = 100.0 - win_pct_changed;
+
+        let total_won_not_changed = wins - total_won_changed;
+        let total_not_changed = total_games - total_changed;
+        let win_pct_not_changed: f32 = if total_not_changed == 0 {
+            0.0
+        } else {
+            (total_won_not_changed as f32 / total_not_changed as f32) * 100.0
+        };
+
         SummarizedStats {
-            win_pct: win_pct,
+            win_pct,
             total_won: wins,
             total_played: total_games,
-            total_won_changed: total_won_changed,
-            total_changed: total_changed,
-            win_pct_changed: win_pct_changed,
+            total_won_changed,
+            total_changed,
+            win_pct_changed,
             win_pct_no_change: win_pct_not_changed,
         }
     }

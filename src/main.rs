@@ -9,6 +9,8 @@ use guessing::GuessingGame;
 
 fn main() {
     let mut stats = GameStats::new();
+    let term = Term::stdout();
+    let _ = term.clear_screen();
     loop {
         match play_guessing_game() {
             Some(result) => stats = GameStats::add_game(stats, result),
