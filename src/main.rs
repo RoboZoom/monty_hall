@@ -1,6 +1,7 @@
 mod game_stats;
 mod guessing;
 
+use std::env;
 use console::Term;
 
 use colored::Colorize;
@@ -8,15 +9,28 @@ use game_stats::{GameResult, GameStats};
 use guessing::GuessingGame;
 
 fn main() {
+    let cli_args: Vec<String>= env::args().collect();
     let mut stats = GameStats::new();
-    let term = Term::stdout();
-    let _ = term.clear_screen();
-    loop {
+    clear_screen();
+
+    let num_iters: i32 = cli_args[1].parse::<i32>().expect("User input not a valid integer.");
+
+
+    for i in 0..num_iters {
         match play_guessing_game() {
             Some(result) => stats = GameStats::add_game(stats, result),
             None => exit_program(stats),
         }
+        let count = i + 1;
+        println!("{} Game(s) Played! | {} Game(s) remain!",count, num_iters - count);
     }
+        
+    exit_program(stats);
+}
+
+fn clear_screen() {
+    let term = Term::stdout();
+    let _ = term.clear_screen();
 }
 
 fn play_guessing_game() -> Option<GameResult> {
@@ -30,16 +44,17 @@ fn play_guessing_game() -> Option<GameResult> {
     game = game.choose_and_eliminate(first_choice);
     println!("{}", game.render());
 
-    let change_prompt = "Do you wish to change your guess to the other door? (y/n, or 'x' to exit)";
+    let change_prompt = "Exciting news! One box without the prize has been eliminated. Do you wish to change your guess to the other box? (y/n, or 'x' to exit)";
     let changed_pick = get_change_response(change_prompt)?;
 
     let win = game.evaluate_choice(changed_pick);
+    clear_screen();
     println!("\n{}", game.render_reveal());
 
     if win {
         println!("\n{}\n", "★ You won! ★".bright_green().bold());
     } else {
-        println!("\n{}\n", "✖ You lost!".bright_red().bold());
+        println!("\n{}\n", "✖ Sorry, you lost!".bright_red().bold());
     }
 
     println!("{}\n", "─".repeat(52).dimmed());
