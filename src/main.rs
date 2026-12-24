@@ -1,51 +1,82 @@
+//! Interactive CLI implementation of the Monty Hall guessing game.
+//!
+//! Run with the number of rounds to play as the first command-line argument:
+//! ```sh
+//! cargo run -- 10
+//! ```
+
 mod game_stats;
 mod guessing;
 
 use std::env;
-use console::Term;
+use std::process;
 
 use colored::Colorize;
+use console::Term;
+
 use game_stats::{GameResult, GameStats};
 use guessing::GuessingGame;
 
+/// Number of boxes presented in each round.
+const GAME_SIZE: usize = 3;
+
 fn main() {
-    let cli_args: Vec<String>= env::args().collect();
+    let num_iters = parse_num_rounds();
     let mut stats = GameStats::new();
+
     clear_screen();
-
-    let num_iters: i32 = cli_args[1].parse::<i32>().expect("User input not a valid integer.");
-
 
     for i in 0..num_iters {
         match play_guessing_game() {
-            Some(result) => stats = GameStats::add_game(stats, result),
-            None => exit_program(stats),
+            Some(result) => stats.add_game(result),
+            None => break,
         }
-        let count = i + 1;
-        println!("{} Game(s) Played! | {} Game(s) remain!",count, num_iters - count);
+
+        let played = i + 1;
+        println!(
+            "{played} Game(s) Played! | {} Game(s) remain!",
+            num_iters - played
+        );
     }
-        
-    exit_program(stats);
+
+    print!("{}", stats.get_summary_stats().render());
 }
 
+/// Parses the number of rounds from the first CLI argument, exiting on invalid input.
+fn parse_num_rounds() -> usize {
+    let arg = env::args().nth(1).unwrap_or_else(|| {
+        eprintln!("Usage: {} <num_games>", env::args().next().unwrap_or_default());
+        process::exit(1);
+    });
+
+    arg.parse::<usize>().unwrap_or_else(|_| {
+        eprintln!("Error: '{arg}' is not a valid non-negative integer.");
+        process::exit(1);
+    })
+}
+
+/// Clears the terminal screen.
 fn clear_screen() {
-    let term = Term::stdout();
-    let _ = term.clear_screen();
+    let _ = Term::stdout().clear_screen();
 }
 
+/// Runs a single interactive round, returning `None` if the user exits early.
 fn play_guessing_game() -> Option<GameResult> {
-    let game_size = 3;
-    let mut game = GuessingGame::new(game_size);
+    let mut game = GuessingGame::new(GAME_SIZE);
     println!("{}", game.render());
 
-    let init_prompt = "Which box do you think contains a prize? Press 'x' to exit.";
-    let first_choice = get_num_response(init_prompt, game_size)?;
+    let first_choice = get_num_response(
+        "Which box do you think contains a prize? Press 'x' to exit.",
+        GAME_SIZE,
+    )?;
 
-    game = game.choose_and_eliminate(first_choice);
+    game.choose_and_eliminate(first_choice);
     println!("{}", game.render());
 
-    let change_prompt = "Exciting news! One box without the prize has been eliminated. Do you wish to change your guess to the other box? (y/n, or 'x' to exit)";
-    let changed_pick = get_change_response(change_prompt)?;
+    let changed_pick = get_change_response(
+        "Exciting news! One box without the prize has been eliminated. \
+         Do you wish to change your guess to the other box? (y/n, or 'x' to exit)",
+    )?;
 
     let win = game.evaluate_choice(changed_pick);
     clear_screen();
@@ -62,6 +93,7 @@ fn play_guessing_game() -> Option<GameResult> {
     Some(GameResult { win, changed_pick })
 }
 
+/// Prompts the user for a yes (`y`), no (`n`), or exit (`x`) keypress.
 fn get_change_response(prompt: &str) -> Option<bool> {
     let term = Term::stdout();
     loop {
@@ -76,8 +108,11 @@ fn get_change_response(prompt: &str) -> Option<bool> {
     }
 }
 
+/// Prompts the user for a box index in `0..max_entry`, or `x` to exit.
 fn get_num_response(prompt: &str, max_entry: usize) -> Option<usize> {
     let term = Term::stdout();
+    let max_idx = max_entry - 1;
+
     loop {
         println!("{prompt}");
         match term.read_char() {
@@ -88,16 +123,10 @@ fn get_num_response(prompt: &str, max_entry: usize) -> Option<usize> {
                     println!("Chose box {index}");
                     return Some(index);
                 }
-                println!("Invalid input. Please input a number 0..{max_entry}.");
+                println!("Invalid input. Please enter a number from 0 to {max_idx}.");
             }
-            Ok(_) => println!("Invalid input. Please input a number 0..{max_entry}."),
+            Ok(_) => println!("Invalid input. Please enter a number from 0 to {max_idx}."),
             Err(_) => println!("Something went wrong. Try again."),
         }
     }
-}
-
-fn exit_program(stats: GameStats) -> ! {
-    let output = stats.get_summary_stats().render();
-    print!("{output}");
-    std::process::exit(0);
 }
